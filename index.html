@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>On Building Things That Help People Flourish</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #f4f1ec;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 48px 24px 80px;
+      font-family: 'Times New Roman', Times, serif;
+    }
+
+    #page {
+      background: #fff;
+      width: 816px;
+      max-width: 100%;
+      min-height: 1056px;
+      padding: 96px 96px 96px 120px;
+      position: relative;
+      overflow: hidden;
+      cursor: none;
+      box-shadow: 0 4px 40px rgba(0,0,0,0.13);
+    }
+
+    .page-number {
+      position: absolute;
+      top: 48px;
+      right: 96px;
+      font-family: 'Times New Roman', Times, serif;
+      font-size: 12pt;
+      color: #111;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    .mla-line {
+      font-family: 'Times New Roman', Times, serif;
+      font-size: 12pt;
+      color: #111;
+      line-height: 2;
+      margin: 0;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    .mla-title {
+      font-family: 'Times New Roman', Times, serif;
+      font-size: 12pt;
+      color: #111;
+      line-height: 2;
+      text-align: center;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    #body-field {
+      position: relative;
+    }
+
+    .wp {
+      position: absolute;
+      font-family: 'Times New Roman', Times, serif;
+      font-size: 12pt;
+      color: #111;
+      white-space: nowrap;
+      pointer-events: none;
+      will-change: transform;
+      user-select: none;
+      line-height: 1;
+    }
+
+    #cur-dot {
+      position: absolute;
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: rgba(0,0,0,0.18);
+      pointer-events: none;
+      transform: translate(-50%,-50%);
+      opacity: 0;
+      transition: opacity .2s;
+      z-index: 20;
+    }
+
+    #cur-ring {
+      position: absolute;
+      width: 90px; height: 90px;
+      border-radius: 50%;
+      border: 1px solid rgba(0,0,0,0.12);
+      pointer-events: none;
+      transform: translate(-50%,-50%);
+      opacity: 0;
+      transition: opacity .2s;
+      z-index: 20;
+    }
+
+    /* Mobile fallback — restore normal cursor on touch devices */
+    @media (hover: none) {
+      #page { cursor: auto; }
+      #cur-dot, #cur-ring { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="page">
+  <div class="page-number">1</div>
+  <div id="cur-dot"></div>
+  <div id="cur-ring"></div>
+
+  <p class="mla-line">Student Researcher</p>
+  <p class="mla-line">Wheaton, Illinois</p>
+  <p class="mla-line">Personal Statement</p>
+  <p class="mla-line">12 June 2026</p>
+  <p class="mla-title">On Building Things That Help People Flourish</p>
+
+  <div id="body-field"></div>
+</div>
+
+<script>
+  const RAW = `I am a student researcher, designer, and builder from Wheaton, Illinois, interested in the intersection of science, design, accessibility, and human-centered technology. Through programs including MIT Beaver Works Summer Institute and MIT Lincoln Laboratory CRE[AT]E, I have worked on wearable technology, assistive communication systems, and technology solutions for individuals with complex medical and accessibility needs. My work has been exhibited at the MIT Museum, where I presented mathematical origami research and spoke about technology dependence and human-centered design. Outside of research, I founded LogoArk + Anavah, a nonprofit design agency that provides pro-bono branding, storytelling, and creative services to schools, nonprofits, and community organizations. I am also a US Congressional Gold Medalist. Whether through engineering, design, mathematics, or service, I am interested in building thoughtful solutions that help people flourish.`;
+
+  const WORDS = RAW.split(/\s+/);
+
+  const field = document.getElementById('body-field');
+  const page  = document.getElementById('page');
+  const dot   = document.getElementById('cur-dot');
+  const ring  = document.getElementById('cur-ring');
+
+  const LINE_H = 29;
+  const INDENT = 36;
+  const particles = [];
+
+  function getContentWidth() {
+    return page.clientWidth - 96 - 120;
+  }
+
+  function layoutWords() {
+    field.innerHTML = '';
+    particles.length = 0;
+
+    const pageW = getContentWidth();
+
+    const ruler = document.createElement('span');
+    ruler.style.cssText = [
+      'position:absolute','visibility:hidden',
+      'font-family:Times New Roman,Times,serif',
+      'font-size:12pt','white-space:nowrap',
+      'top:-9999px','left:-9999px'
+    ].join(';');
+    document.body.appendChild(ruler);
+
+    let x = INDENT, y = 0, line = 0;
+
+    WORDS.forEach(word => {
+      ruler.textContent = word + '\u00A0';
+      const w = ruler.offsetWidth;
+
+      if (x + w > pageW && x > INDENT) {
+        x = 0; line++;
+        y = line * LINE_H;
+      }
+
+      const el = document.createElement('span');
+      el.className = 'wp';
+      el.textContent = word;
+      el.style.left = x + 'px';
+      el.style.top  = y + 'px';
+      field.appendChild(el);
+
+      particles.push({ el, ox: x, oy: y, x, y, vx: 0, vy: 0 });
+      x += w;
+    });
+
+    document.body.removeChild(ruler);
+    field.style.height = (line * LINE_H + LINE_H * 3) + 'px';
+  }
+
+  layoutWords();
+  window.addEventListener('resize', layoutWords);
+
+  // ── Physics ───────────────────────────────────────────────────────────────
+  let mx = -9999, my = -9999;
+
+  const RADIUS = 95;
+  const STRENGTH = 4500;
+  const SPRING = 0.05;
+  const DAMPING = 0.78;
+
+  function tick() {
+    const pr = page.getBoundingClientRect();
+    const fr = field.getBoundingClientRect();
+    const lx = mx - (fr.left - pr.left);
+    const ly = my - (fr.top  - pr.top);
+
+    for (const p of particles) {
+      const dx = p.x - lx;
+      const dy = p.y - ly;
+      const d  = Math.sqrt(dx * dx + dy * dy) || 0.001;
+
+      if (d < RADIUS) {
+        const f = (RADIUS - d) / RADIUS;
+        const s = STRENGTH * f * f / d;
+        p.vx += (dx / d) * s * 0.016;
+        p.vy += (dy / d) * s * 0.016;
+      }
+
+      p.vx += (p.ox - p.x) * SPRING;
+      p.vy += (p.oy - p.y) * SPRING;
+      p.vx *= DAMPING;
+      p.vy *= DAMPING;
+      p.x  += p.vx;
+      p.y  += p.vy;
+
+      p.el.style.transform =
+        `translate(${(p.x - p.ox).toFixed(2)}px, ${(p.y - p.oy).toFixed(2)}px)`;
+    }
+
+    requestAnimationFrame(tick);
+  }
+
+  // ── Cursor tracking ───────────────────────────────────────────────────────
+  page.addEventListener('mousemove', e => {
+    const r = page.getBoundingClientRect();
+    mx = e.clientX - r.left;
+    my = e.clientY - r.top;
+    dot.style.left    = mx + 'px';
+    dot.style.top     = my + 'px';
+    dot.style.opacity = '1';
+    ring.style.left   = mx + 'px';
+    ring.style.top    = my + 'px';
+    ring.style.opacity = '1';
+  });
+
+  page.addEventListener('mouseleave', () => {
+    mx = -9999; my = -9999;
+    dot.style.opacity  = '0';
+    ring.style.opacity = '0';
+  });
+
+  page.addEventListener('touchmove', e => {
+    e.preventDefault();
+    const r = page.getBoundingClientRect();
+    mx = e.touches[0].clientX - r.left;
+    my = e.touches[0].clientY - r.top;
+  }, { passive: false });
+
+  page.addEventListener('touchend', () => {
+    mx = -9999; my = -9999;
+  });
+
+  tick();
+</script>
+</body>
+</html>
